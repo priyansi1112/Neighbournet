@@ -1,0 +1,77 @@
+// ══════════════════════════════════════════════════════════
+// Firestore Security Rules for NeighbourNet
+// ══════════════════════════════════════════════════════════
+//
+// Deploy these rules in your Firebase Console → Firestore → Rules
+// or via Firebase CLI: firebase deploy --only firestore:rules
+//
+// ══════════════════════════════════════════════════════════
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper function: check if user is authenticated ──
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // ── Helper function: check if user owns the document ──
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // ── Users Collection ──
+    // - Any authenticated user can read any profile
+    // - Only the profile owner can create/update their own profile
+    // - No one can delete profiles
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId);
+      allow update: if isAuthenticated() && isOwner(userId);
+      allow delete: if false; // Profiles cannot be deleted
+    }
+
+    // ── Posts Collection ──
+    // - Any authenticated user can read all posts
+    // - Any authenticated user can create a new post
+    // - Only the post author can update or delete their own post
+    match /posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+                    && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated()
+                    && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated()
+                    && resource.data.userId == request.auth.uid;
+    }
+
+    // ── Civic Issues Collection ──
+    // - Any authenticated user can read all issues
+    // - Any authenticated user can create a new issue
+    // - Only the issue reporter can update or delete their issue
+    match /civic_issues/{issueId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+                    && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated()
+                    && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated()
+                    && resource.data.userId == request.auth.uid;
+    }
+
+    // ── Comments Subcollection ──
+    // - Any authenticated user can read comments on any post
+    // - Any authenticated user can add a comment
+    // - Only the comment author can update/delete their comment
+    match /comments/{postId}/messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+                    && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated()
+                    && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated()
+                    && resource.data.userId == request.auth.uid;
+    }
+  }
+}
